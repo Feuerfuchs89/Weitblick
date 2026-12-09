@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Feed-URLs vor dem Start mit 'python collector.py testfeeds' prüfen. Falsche/tote Feeds einfach auf enabled:false setzen oder ersetzen.",
+  "_hinweis": "Feed-URLs vor dem Start mit 'python collector.py testfeeds' prüfen. Tote Feeds auf enabled:false setzen oder ersetzen.",
   "llm_provider": "anthropic",
   "llm_model": "claude-haiku-5-5",
   "llm_base_url": "",
@@ -15,6 +15,16 @@
   "branding": "Weitblick",
   "slogan": "statt Stillstand.",
   "story_photo": "weitblick-foto.jpg",
+  "category_photos": {
+    "Energie": "foto-energie.jpg",
+    "Verkehr": "foto-verkehr.jpg",
+    "Soziales": "foto-soziales.jpg",
+    "Natur": "foto-natur.jpg",
+    "Demokratie": "foto-demokratie.jpg"
+  },
+  "weekly_photo": "foto-energie.jpg",
+  "app_url": "https://feuerfuchs89.github.io/Weitblick/",
+  "archive_sources": true,
   "neutral_sender": true,
   "jargon": [
     "Transformation",
@@ -113,20 +123,32 @@
       "default_level": "Bund"
     },
     {
-      "name": "Beispiel: Ratsinfo deiner Stadt (eigene Feed-URL eintragen)",
-      "url": "https://example.org/ratsinfo/rss",
-      "default_category": "Demokratie",
-      "default_level": "Kommune",
-      "default_place": "Leipzig",
-      "enabled": false
-    },
-    {
-      "name": "Beispiel: Landtagsfraktion (eigene Feed-URL eintragen)",
-      "url": "https://example.org/landtag/feed",
+      "name": "Grüne Landtagsfraktion Sachsen",
+      "url": "https://www.gruene-fraktion-sachsen.de/feed/",
       "default_category": "Demokratie",
       "default_level": "Land",
       "default_place": "Sachsen",
-      "enabled": false
+      "enabled": true
+    },
+    {
+      "name": "Leipziger Internet Zeitung (Stadtrat)",
+      "url": "https://www.l-iz.de/feed",
+      "default_category": "Demokratie",
+      "default_level": "Kommune",
+      "default_place": "Leipzig",
+      "keywords": [
+        "Stadtrat",
+        "beschlossen",
+        "beschließt",
+        "Ratsversammlung",
+        "Radweg",
+        "Straßenbahn",
+        "Kita",
+        "Solar",
+        "Klima",
+        "Baum"
+      ],
+      "enabled": true
     }
   ]
 }

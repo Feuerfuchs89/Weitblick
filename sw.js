@@ -1,7 +1,7 @@
 // Service Worker – Offline-Caching für die Fakten-App
 // Bei Änderungen an index.html/Icons die Versionsnummer erhöhen, damit Handys neu laden.
-const CACHE = "weitblick-v7";
-const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./favicon.png", "./weitblick-foto.jpg", "./hero-1.jpg", "./hero-2.jpg", "./hero-3.jpg", "./hero-4.jpg", "./hero-5.jpg"];
+const CACHE = "weitblick-v8";
+const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./favicon.png", "./weitblick-foto.jpg", "./hero-1.jpg", "./hero-2.jpg", "./hero-3.jpg", "./hero-4.jpg", "./hero-5.jpg", "./poppins-400.woff", "./poppins-500.woff", "./poppins-700.woff", "./foto-energie.jpg", "./foto-verkehr.jpg", "./foto-soziales.jpg", "./foto-natur.jpg", "./foto-demokratie.jpg"];
 
 // Installation: App-Gerüst vorab speichern
 self.addEventListener("install", event => {

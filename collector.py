@@ -23,6 +23,7 @@ Befehle:
   python collector.py testfeeds    -> prüft alle Feeds (erreichbar? wie viele Einträge?)
   python collector.py render ID    -> PNG für Entwurf ID neu erzeugen
   python collector.py rebuild      -> facts.json aus der Datenbank neu schreiben
+  python collector.py weekly       -> Wochenbilanz (Bild + Text) in den Kanal posten
 """
 
 import html
@@ -115,7 +116,40 @@ def db_connect(cfg):
         -- Kleiner Schlüssel/Wert-Speicher (z. B. Telegram-Update-Offset)
         CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
     """)
+    bootstrap_from_facts(con)
     return con
+
+
+def bootstrap_from_facts(con):
+    """Ist die Datenbank leer, werden freigegebene Fakten aus facts.json übernommen.
+    So geht nichts verloren, falls die Datenbank (z. B. im GitHub-Cache) wegfällt."""
+    if con.execute("SELECT COUNT(*) FROM drafts").fetchone()[0]:
+        return
+    path = os.path.join(BASE, "facts.json")
+    if not os.path.exists(path):
+        return
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception:
+        return
+    n = 0
+    for f in data.get("facts", []):
+        if not f.get("id") or str(f.get("headline", "")).startswith("Beispiel"):
+            continue
+        d = {"headline": f["headline"], "fact_short": f["factShort"], "community_post": f["communityPost"],
+             "category": f["category"], "level": f.get("level", ""), "place": f.get("place", ""),
+             "source_name": f["sourceName"], "source_url": f["sourceUrl"], "date": f.get("date", ""),
+             "angles": f.get("angles", {}), "einwand": f.get("einwand", ""), "antwort": f.get("antwort", ""),
+             "archive_url": f.get("archiveUrl", "")}
+        cur = con.execute("INSERT OR IGNORE INTO drafts(id, url, data, status, created_at, decided_at) VALUES (?,?,?,?,?,?)",
+                          (f["id"], f["sourceUrl"], json.dumps(d, ensure_ascii=False), "approved", now_iso(), f.get("date") or now_iso()))
+        if not cur.rowcount:
+            continue
+        con.execute("INSERT OR IGNORE INTO seen VALUES (?,?,?,?,?,?)", (f["sourceUrl"], f["headline"], "facts.json", "draft", "wiederhergestellt", now_iso()))
+        n += 1
+    con.commit()
+    if n:
+        log(f"Datenbank war leer – {n} Fakten aus facts.json wiederhergestellt.")
 
 
 def kv_get(con, key, default=None):
@@ -437,8 +471,8 @@ def analyze(cfg, item, feed):
 def find_font(cfg, bold):
     key = "font_bold" if bold else "font_regular"
     candidates = [cfg.get(key, "")]
-    names = ["Poppins-Bold.ttf", "Figtree-Bold.ttf", "Figtree-ExtraBold.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf", "Arial Bold.ttf", "arialbd.ttf"] if bold \
-        else ["Figtree-Regular.ttf", "Figtree-Medium.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf", "Arial.ttf", "arial.ttf"]
+    names = ["poppins-700.woff", "Poppins-Bold.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf", "Arial Bold.ttf", "arialbd.ttf"] if bold \
+        else ["poppins-400.woff", "Poppins-Regular.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf", "Arial.ttf", "arial.ttf"]
     dirs = [BASE, "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/truetype/liberation",
             "/usr/share/fonts/TTF", "/Library/Fonts", "/System/Library/Fonts/Supplemental", "C:/Windows/Fonts"]
     candidates += [os.path.join(d, n) for d in dirs for n in names]
@@ -448,7 +482,7 @@ def find_font(cfg, bold):
     return None
 
 
-KEYSTAT_RE = re.compile(r"\d[\d.,]*\s?(?:%|Prozent|Mrd\.?|Mio\.?|Millionen|Milliarden|€|Euro|GW|MW|km|Tonnen|t\b)?(?:\s?(?:€|Euro))?")
+KEYSTAT_RE = re.compile(r"\d[\d.,]*\s?(?:%|Prozent|Mrd\.?|Mio\.?|Millionen|Milliarden|€|Euro|GW|MW|km|Hektar|ha\b|Tonnen|t\b)?(?:\s?(?:€|Euro))?")
 CAT_COLORS = {"Energie": (245, 158, 11), "Soziales": (236, 72, 153), "Demokratie": (139, 92, 246),
               "Verkehr": (14, 165, 233), "Natur": (22, 163, 74)}
 
@@ -539,7 +573,10 @@ def render_story_png(cfg, draft, out_path, text=None):
     c = CAT_COLORS.get(draft["category"], (100, 116, 139))
 
     img = Image.new("RGB", (W, H), (12, 52, 58))
-    photo = os.path.join(BASE, cfg.get("story_photo", "weitblick-foto.jpg"))
+    photo_name = cfg.get("category_photos", {}).get(draft.get("category"), "") or cfg.get("story_photo", "weitblick-foto.jpg")
+    photo = os.path.join(BASE, photo_name)
+    if not os.path.exists(photo):
+        photo = os.path.join(BASE, cfg.get("story_photo", "weitblick-foto.jpg"))
     if os.path.exists(photo):
         # eigenes Titelfoto oben, weich ins Petrol-Grün ausgeblendet
         ph = Image.open(photo).convert("RGB").resize((1080, 860), Image.LANCZOS)
@@ -610,7 +647,9 @@ def render_story_png(cfg, draft, out_path, text=None):
 
     # Quelle – prominent, sie ist das Argument
     d.line([(X, 1600), (X + MW, 1600)], fill=(40, 70, 82), width=2)
-    d.text((X, 1636), "✓  BELEGT DURCH", font=font(30, True), fill=(143, 214, 180))
+    # Haken selbst zeichnen (Poppins hat kein ✓-Zeichen)
+    d.line([(X + 2, 1654), (X + 11, 1663), (X + 28, 1644)], fill=(143, 214, 180), width=5, joint="curve")
+    d.text((X + 44, 1636), "BELEGT DURCH", font=font(30, True), fill=(143, 214, 180))
     yy = 1680
     f_src = font(40, True)
     for ln in wrap(draft["source_name"], f_src, MW)[:2]:
@@ -691,9 +730,16 @@ def admin_text(draft, draft_id, reason, cfg=None):
             f"\nBitte Zahl & Quelle kurz gegenprüfen.")[:4000]
 
 
-def channel_caption(draft, limit=1024):
+def fakt_url(cfg, draft_id):
+    base = cfg.get("app_url", "").rstrip("/")
+    return f"{base}/#fakt-{draft_id}" if base else ""
+
+
+def channel_caption(draft, limit=1024, link=""):
     """Text für den öffentlichen Kanal (Bildunterschrift max. 1024 Zeichen)."""
     tail = f"\n\n📎 Quelle: <a href=\"{esc(draft['source_url'])}\">{esc(draft['source_name'])}</a>"
+    if link:
+        tail += f"\n🔭 <a href=\"{esc(link)}\">Mehr in Weitblick</a>"
     head = f"<b>{esc(draft['headline'])}</b>\n\n"
     body = esc(draft["community_post"])
     room = limit - len(head) - len(tail)
@@ -725,7 +771,7 @@ def publish_to_channel(cfg, draft_id, draft):
     if not cfg["channel_id"]:
         log("  Kein TELEGRAM_CHANNEL_ID gesetzt – Kanal-Post übersprungen.")
         return None
-    caption = channel_caption(draft)
+    caption = channel_caption(draft, link=fakt_url(cfg, draft_id))
     png = os.path.join(BASE, f"story_{draft_id}.png")
     if cfg.get("render_png", True) and not os.path.exists(png):
         png = render_story_png(cfg, draft, png)
@@ -737,6 +783,23 @@ def publish_to_channel(cfg, draft_id, draft):
         msg = tg(cfg, "sendMessage", {"chat_id": cfg["channel_id"], "text": caption,
                                       "parse_mode": "HTML", "disable_web_page_preview": False})
     return msg["message_id"]
+
+
+def archive_source(cfg, url):
+    """Legt eine Archivkopie bei der Wayback Machine an (Quellen verschwinden oft nach Monaten).
+    Gibt den Archiv-Link zurück; bei Fehlern leer – die Freigabe läuft trotzdem weiter."""
+    if not cfg.get("archive_sources", True):
+        return ""
+    try:
+        req = urllib.request.Request("https://web.archive.org/save/" + url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=45) as r:
+            final = r.geturl()
+        if "/web/" in final:
+            return final
+        return "https://web.archive.org/web/" + url
+    except Exception as e:
+        log("  Archivkopie nicht möglich:", e)
+        return ""
 
 
 # ----------------------------------------------------------------------------
@@ -762,6 +825,7 @@ def write_facts_json(cfg, con):
             "communityPost": d["community_post"],
             "sourceName": d["source_name"],
             "sourceUrl": d["source_url"],
+            "archiveUrl": d.get("archive_url", ""),
             "angles": d.get("angles", {}),
             "einwand": d.get("einwand", ""),
             "antwort": d.get("antwort", ""),
@@ -815,6 +879,8 @@ def handle_callback(cfg, con, cq):
     draft = json.loads(row["data"])
     if action == "ok":
         channel_msg = None
+        draft["archive_url"] = archive_source(cfg, draft["source_url"])
+        con.execute("UPDATE drafts SET data=? WHERE id=?", (json.dumps(draft, ensure_ascii=False), draft_id))
         try:
             channel_msg = publish_to_channel(cfg, draft_id, draft)
         except Exception as e:
@@ -965,6 +1031,87 @@ def check_setup(cfg, need_llm=True, need_tg=True):
         sys.exit("Fehlende Einstellungen in .env: " + ", ".join(missing))
 
 
+def weekly(cfg, con):
+    """Postet montags eine Wochenbilanz: Anzahl + Top-Schlagzeilen der letzten 7 Tage."""
+    since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec="seconds")
+    rows = con.execute("SELECT id, data FROM drafts WHERE status='approved' AND decided_at>=? ORDER BY decided_at DESC",
+                       (since,)).fetchall()
+    if not rows:
+        log("Wochenbilanz: keine neuen Fakten – nichts gepostet.")
+        return
+    items = [(r["id"], json.loads(r["data"])) for r in rows]
+    png = render_weekly_png(cfg, items, os.path.join(BASE, "wochenbilanz.png"))
+    lines_ = [f"• <a href=\"{esc(fakt_url(cfg, i) or d['source_url'])}\">{esc(d['headline'])}</a>" for i, d in items[:6]]
+    caption = (f"<b>Wochenbilanz: {len(items)} belegte {'Fortschritt' if len(items) == 1 else 'Fortschritte'}</b>\n\n"
+               + "\n".join(lines_)
+               + (f"\n\n🔭 <a href=\"{esc(cfg.get('app_url', ''))}\">Alle Fakten in Weitblick</a>" if cfg.get("app_url") else ""))[:1024]
+    if not cfg["channel_id"]:
+        log("Kein Kanal gesetzt – Wochenbilanz nur als Datei:", png)
+        return
+    if png:
+        with open(png, "rb") as f:
+            tg(cfg, "sendPhoto", {"chat_id": cfg["channel_id"], "caption": caption, "parse_mode": "HTML"},
+               files={"photo": ("wochenbilanz.png", f.read(), "image/png")})
+    else:
+        tg(cfg, "sendMessage", {"chat_id": cfg["channel_id"], "text": caption, "parse_mode": "HTML"})
+    log(f"Wochenbilanz gepostet ({len(items)} Fakten).")
+
+
+def render_weekly_png(cfg, items, out_path):
+    """9:16-Bild: Foto oben, große Zahl, bis zu 4 Schlagzeilen mit Themenfarbe."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        return None
+    W, H, X, MW = 1080, 1920, 96, 888
+    img = Image.new("RGB", (W, H), (12, 52, 58))
+    photo = os.path.join(BASE, cfg.get("weekly_photo", "foto-energie.jpg"))
+    if os.path.exists(photo):
+        ph = Image.open(photo).convert("RGB").resize((1080, 860), Image.LANCZOS)
+        img.paste(ph, (0, 0))
+        fade = Image.new("L", (W, 300), 0)
+        fd = ImageDraw.Draw(fade)
+        for yy in range(300):
+            fd.line([(0, yy), (W, yy)], fill=min(255, int(255 * yy / 290)))
+        img.paste(Image.new("RGB", (W, 300), (12, 52, 58)), (0, 560), fade)
+    d = ImageDraw.Draw(img, "RGBA")
+
+    def font(size, bold=False):
+        path = find_font(cfg, bold)
+        return ImageFont.truetype(path, size) if path else ImageFont.load_default(size)
+
+    f_p = font(36, True)
+    label = "Wochenbilanz"
+    d.rounded_rectangle([X, 150, X + d.textlength(label, font=f_p) + 64, 216], radius=33, fill=(255, 255, 255, 217))
+    d.text((X + 32, 162), label, font=f_p, fill=(12, 52, 58))
+    d.text((X - 6, 860), str(len(items)), font=font(240, True), fill=(252, 211, 77))
+    d.text((X, 1150), "belegte Fortschritte" if len(items) != 1 else "belegter Fortschritt", font=font(56, True), fill=(255, 255, 255))
+    d.text((X, 1222), "in den letzten 7 Tagen", font=font(40), fill=(214, 228, 226))
+    y = 1330
+    f_h = font(38, True)
+    for _, it in items[:4]:
+        c = CAT_COLORS.get(it.get("category"), (148, 163, 184))
+        d.ellipse([X, y + 14, X + 18, y + 32], fill=c)
+        txt = it["headline"]
+        while d.textlength(txt, font=f_h) > MW - 40 and len(txt) > 10:
+            txt = txt.rstrip("…").rstrip()[:-1].rstrip() + "…"     # zu lang: kürzen mit Auslassungszeichen
+        d.text((X + 36, y), txt, font=f_h, fill=(240, 246, 244))
+        y += 62
+    brand, slogan = cfg.get("branding", ""), cfg.get("slogan", "")
+    if brand:
+        f_b, f_s = font(32, True), font(30)
+        tail = (" " + slogan) if slogan else ""
+        sw = d.textlength(tail, font=f_s) if tail else 0
+        d.text((X + MW - sw, 1846), tail, font=f_s, fill=(200, 214, 212))
+        d.text((X + MW - sw - d.textlength(brand, font=f_b), 1842), brand, font=f_b, fill=(240, 246, 244))
+        icon_path = os.path.join(BASE, "icon-192.png")
+        if os.path.exists(icon_path):
+            ic = Image.open(icon_path).convert("RGBA").resize((50, 50), Image.LANCZOS)
+            img.paste(ic, (int(X + MW - sw - d.textlength(brand, font=f_b) - 62), 1832), ic)
+    img.save(out_path, "PNG", optimize=True)
+    return out_path
+
+
 def main():
     load_env()
     cfg = load_config()
@@ -978,6 +1125,9 @@ def main():
 
     if cmd == "rebuild":
         write_facts_json(cfg, con)
+    elif cmd == "weekly":
+        check_setup(cfg, need_llm=False)
+        weekly(cfg, con)
     elif cmd == "render":
         row = con.execute("SELECT data FROM drafts WHERE id=?", (int(sys.argv[2]),)).fetchone()
         if not row:

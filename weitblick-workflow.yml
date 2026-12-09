@@ -1,0 +1,79 @@
+# Weitblick – automatischer Betrieb über GitHub Actions (kein eigener Rechner nötig)
+#
+# WICHTIG: GitHub erwartet diese Datei an genau dieser Stelle im Repo:
+#          .github/workflows/weitblick.yml
+# (Das ist die einzige Ausnahme von "keine Unterordner" – GitHub schreibt den Ordner vor.)
+#
+# Geheimnisse eintragen unter: Repo → Settings → Secrets and variables → Actions → "New repository secret"
+#   TELEGRAM_BOT_TOKEN, TELEGRAM_ADMIN_CHAT_ID, TELEGRAM_CHANNEL_ID, LLM_API_KEY
+# Diese Werte sind für niemanden sichtbar – auch nicht in den Logs.
+
+name: Weitblick Collector
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"     # alle 30 Minuten: Freigaben abholen + Feeds sammeln
+    - cron: "17 7 * * 1"       # montags ca. 8:17 Uhr (MEZ): Wochenbilanz
+  workflow_dispatch:            # Knopf "Run workflow" zum Testen
+
+permissions:
+  contents: write               # darf facts.json ins Repo schreiben
+
+concurrency:
+  group: weitblick              # nie zwei Läufe gleichzeitig (sonst doppelte Telegram-Abholung)
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pillow installieren (für die Bilder)
+        run: pip install pillow
+
+      # Die Datenbank (gesehene Artikel, offene Entwürfe) liegt NICHT im Repo,
+      # sondern im privaten Actions-Cache. Geht sie verloren, stellt collector.py
+      # die freigegebenen Fakten automatisch aus facts.json wieder her.
+      - name: Datenbank wiederherstellen
+        uses: actions/cache/restore@v4
+        with:
+          path: fakten.db
+          key: fakten-db-${{ github.run_id }}
+          restore-keys: fakten-db-
+
+      - name: Freigaben abholen und Feeds sammeln
+        if: github.event.schedule != '17 7 * * 1'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ADMIN_CHAT_ID: ${{ secrets.TELEGRAM_ADMIN_CHAT_ID }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: python collector.py run
+
+      - name: Wochenbilanz posten
+        if: github.event.schedule == '17 7 * * 1'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ADMIN_CHAT_ID: ${{ secrets.TELEGRAM_ADMIN_CHAT_ID }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+        run: python collector.py weekly
+
+      - name: Datenbank sichern
+        if: always() && hashFiles('fakten.db') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: fakten.db
+          key: fakten-db-${{ github.run_id }}
+
+      - name: facts.json veröffentlichen (nur wenn sich etwas geändert hat)
+        run: |
+          git config user.name  "weitblick-bot"
+          git config user.email "weitblick-bot@users.noreply.github.com"
+          git add facts.json
+          git diff --cached --quiet || (git commit -m "Fakten aktualisiert" && git push)
