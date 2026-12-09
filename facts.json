@@ -1,0 +1,20 @@
+{
+  "updated": "2026-12-09T08:00:00+00:00",
+  "facts": [
+    {
+      "id": 0,
+      "date": "2026-12-09",
+      "category": "Energie",
+      "headline": "BEISPIEL – wird beim ersten Freigeben ersetzt",
+      "factShort": "Dies ist ein Platzhalter-Eintrag. Sobald du im Telegram-Bot einen Entwurf freigibst, schreibt collector.py hier echte, belegte Fakten hinein.",
+      "communityPost": "Platzhalter: Hier steht später der 3–4-sätzige Text für Telegram- und WhatsApp-Gruppen – mit konkreter Zahl, klarem Argument und Quellenlink.",
+      "sourceName": "SMARD (Bundesnetzagentur)",
+      "sourceUrl": "https://www.smard.de",
+      "angles": {},
+      "einwand": "",
+      "antwort": "",
+      "level": "Bund",
+      "place": ""
+    }
+  ]
+}

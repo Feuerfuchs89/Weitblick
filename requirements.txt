@@ -1,0 +1,3 @@
+# Der Collector braucht nur die Python-Standardbibliothek (ab Python 3.9).
+# Optional für die 9:16-PNG-Grafiken im Telegram-Post:
+pillow>=10.1

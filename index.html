@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#e3f3f6" />
+<title>Weitblick</title>
+<meta name="claude:search" content="Weitblick statt Stillstand: mobile Share-App mit belegten politischen Fakten und Beschlüssen als Karten. Man sucht, filtert nach Kategorien, wählt einen Blickwinkel wie Geldbeutel oder Region und erzeugt 9:16-Statusbilder oder Gruppentexte mit Quelle. Ruhiges, modernes News-App-Design mit Einwand-Check und Kommunikations-Leitfaden." />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/png" href="favicon.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Poppins:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+/* VOICE: sachlich, ruhig, glaubwürdig – wie eine gute Nachrichten-App, nicht wie ein Flyer
+   IDEA: eine Faktenkarte wie ein Agentur-Ticker: Zahl, Beleg, Quelle
+   PICTURE: das große Statusbild mit Kennzahl; in der Liste die Kennzahl als Blickfang
+   COLOUR/TYPE: warmes Weiß bzw. Nacht-Petrol, weiche Tinte, Salbei-Petrol-Akzent; Kategorien als Symbole; Figtree
+   PSYCHOLOGIE: Natur & Morgenlicht, weiche Formen, viel Luft, Begrüßung, Dank fürs Teilen (Selbstwirksamkeit)
+   LAYOUT: eine Spalte, max. 560px, Kopf mit Suche + Filter klebt oben */
+:root{color-scheme:light dark;
+  /* Farben aus dem Weitblick-Logo: Himmel, Sonne, Welle */
+  --bg:light-dark(#fbfaf6,#0b2a2f);--card:light-dark(#ffffff,#0f363b);--panel:light-dark(#eff4f1,#144248);--line:light-dark(#e3ebe6,#1d4f53);
+  --ink:light-dark(#18303a,#eef6f2);--muted:light-dark(#647a7e,#a6c3bd);--accent:light-dark(#1f6b5f,#7fc8aa);
+  --accent-ink:light-dark(#ffffff,#08292a);--accent-soft:light-dark(#e2f1ea,#16463f);
+  --sky:light-dark(#e3f3f6,#0f3a40);--sun:#ff9a5c;
+  --shadow:0 1px 2px #1f2d330a,0 12px 32px -18px #1f2d3352}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) linear-gradient(var(--sky),var(--bg) 340px) no-repeat;color:var(--ink);font:16.5px/1.6 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--sky) 82%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 0 10px}
+.logo{width:50px;height:50px;border-radius:14px;display:block;box-shadow:0 4px 14px -6px #18303a66}
+.brand{flex:1;line-height:1}.brand b{display:block;font:700 26px/1 Poppins,Figtree,sans-serif;letter-spacing:-.015em;color:var(--ink)}
+.brand span{display:block;margin-top:4px;font:400 14.5px/1.1 Poppins,Figtree,sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer}
+#installBtn{display:none;width:auto;padding:0 14px;background:var(--accent);color:var(--accent-ink);border:0;font-weight:700;font-size:14px}
+.search{position:relative;display:block}.search svg{position:absolute;left:14px;top:13px;color:var(--muted)}
+.search input{width:100%;height:48px;border-radius:14px!important;padding:0 14px 0 44px;font:16px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid transparent;border-radius:12px}
+.search input:focus{outline:none;border-color:var(--accent);background:var(--bg)}
+/* Ebene: Segment-Schalter, immer komplett sichtbar */
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;margin:10px 0 12px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.seg button:not([aria-pressed=true]){color:color-mix(in srgb,var(--ink) 72%,var(--muted))}
+.seg button{height:42px;border:0;border-radius:11px;background:transparent;font-size:13.5px;white-space:nowrap;font-weight:700;color:var(--muted);cursor:pointer;transition:background .2s,color .2s}
+.seg button small{font-weight:600;opacity:.7;margin-left:3px}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);box-shadow:0 2px 8px -2px color-mix(in srgb,var(--accent) 60%,transparent)}
+.seg button[aria-pressed=true] small{opacity:.85}
+/* Themen: Leiste unten im Daumenbereich */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;box-shadow:0 -8px 24px -12px #0006;background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.tabs div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+nav.tabs button{border:0;background:none;padding:6px 0 4px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:700;color:color-mix(in srgb,var(--ink) 70%,var(--muted));cursor:pointer}
+nav.tabs .ti{width:48px;height:32px;border-radius:99px;display:grid;place-items:center;transition:background .2s}
+nav.tabs svg{width:21px;height:21px}
+nav.tabs button[aria-pressed=true]{color:var(--c,var(--accent))}
+nav.tabs button[aria-pressed=true] .ti{background:var(--c,var(--accent));color:#fff;box-shadow:0 4px 12px -4px var(--c,var(--accent))}
+.chip{flex:none;height:38px;padding:0 15px;border-radius:99px;border:1px solid var(--line);background:var(--card);transition:background .2s,color .2s;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:7px}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--muted))}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:14px 2px 2px}
+.active[hidden]{display:none}
+.active{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:10px 10px 10px 14px;border-radius:16px;background:var(--accent-soft);color:var(--ink);font-weight:700}
+.active span{flex:1}.active small{font-weight:500;color:var(--muted)}
+.active button{height:36px;padding:0 14px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer}
+</style>
+<header><div class="wrap" style="padding-bottom:0">
+  <div class="bar">
+    <img class="logo" src="icon-192.png" alt="" width="50" height="50" />
+    <div class="brand"><b>Weitblick</b><span>statt Stillstand.</span></div>
+    <button id="installBtn" class="ib">Installieren</button>
+    <button id="guideBtn" class="ib" aria-label="Leitfaden: die Mitte erreichen"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17h.01"/></svg></button>
+    <button id="reloadBtn" class="ib" aria-label="Aktualisieren"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+  </div>
+  <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="search" type="search" placeholder="Suchen – z. B. Solar, Ticket, Kita" autocomplete="off" aria-label="Suchen" /></label>
+  <div id="levels" class="seg" role="group" aria-label="Ebene"></div>
+</div></header>
+
+<style>
+.card{border:1px solid var(--line);border-radius:24px;padding:20px;margin:16px 0;background:var(--card);box-shadow:var(--shadow);
+  background-image:linear-gradient(color-mix(in srgb,var(--c) 7%,transparent),transparent 120px);animation:in .5s ease-out both;animation-delay:calc(var(--i,0)*60ms)}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.top{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.cat{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink)}
+.cat .ci{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}.cat .ci svg{width:17px;height:17px}
+.top time{margin-left:auto}
+.lvl{font-size:12px;font-weight:700;color:var(--muted);background:var(--panel);padding:3px 9px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.stat{font-size:clamp(36px,11vw,48px);font-weight:800;line-height:1;letter-spacing:-.02em;margin:14px 0 4px;color:var(--c)}
+.card h3{font-size:20px;line-height:1.25;margin:10px 0 6px;text-wrap:balance}
+.fact{margin:0;color:color-mix(in srgb,var(--ink) 88%,var(--muted))}
+.ok{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:3px 9px 3px 7px;border-radius:99px;margin-left:auto}.ok svg{width:14px;height:14px}
+.angles{display:flex;gap:6px;overflow-x:auto;margin:14px -2px 0;padding:2px;scrollbar-width:none}.angles::-webkit-scrollbar{display:none}
+.angles button{flex:none;height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+.angles button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+details+details{margin-top:0}
+summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--muted);list-style:none;display:flex;justify-content:space-between;min-height:30px;align-items:center}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:18px}details[open] summary::after{content:"–"}
+details p{margin:6px 0 4px;font-size:15px}.qa b{display:block;font-size:13px;color:var(--muted);margin-top:8px}
+.src{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;color:var(--muted)}
+.src a{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.acts{display:grid;grid-template-columns:1.3fr 1fr 44px;gap:8px;margin-top:16px}
+.acts button{height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);transition:transform .12s;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.acts .pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.acts button:active{transform:scale(.98)}
+.empty{text-align:center;color:var(--muted);padding:48px 0}
+.demo{font-size:13px;color:var(--muted);background:var(--panel);border-radius:14px;padding:8px 12px;margin-top:14px}
+</style>
+<style>
+/* Hero: Morgenlandschaft – weiter Horizont, warmes Licht, weiche Hügel */
+.hero[hidden]{display:none}
+.hero{position:relative;height:clamp(150px,38vw,196px);margin:18px 0 4px;border-radius:26px;box-shadow:var(--shadow);overflow:hidden;background:#0c343a}
+.hero svg,.hero img{position:absolute;inset:0;width:100%;height:100%}
+/* Slideshow: sanftes Überblenden + langsamer Zoom (Ken-Burns) */
+.hero img{object-fit:cover;opacity:0;transition:opacity 1.8s ease;transform-origin:50% 35%}   /* Zoom Richtung Himmel/Horizont */
+.hero img.on{opacity:1;animation:kb 9s linear both}
+.hero img:nth-of-type(even).on{animation-name:kb2}
+@keyframes kb{from{transform:scale(1.03) translate(0,0)}to{transform:scale(1.13) translate(-2%,-1.5%)}}
+@keyframes kb2{from{transform:scale(1.13) translate(-2%,0)}to{transform:scale(1.03) translate(1%,-1%)}}
+.hero .dots{position:absolute;z-index:2;right:14px;bottom:16px;display:flex;gap:6px}
+.dots i{display:block;width:7px;height:7px;border-radius:99px;background:#ffffff80;transition:width .3s,background .3s}
+.dots i.on{width:18px;background:#fff}
+.hero::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(#0c343a00 30%,#0c343a40 55%,#0c343ac0)}   /* Himmel frei, Text unten lesbar */
+.hero div{position:absolute;z-index:2;left:18px;right:70px;bottom:14px;color:#fff;text-shadow:0 1px 10px #0c343acc,0 0 2px #0c343a80}
+.hero b{display:block;font-size:clamp(20px,5.4vw,26px);line-height:1.15;letter-spacing:-.01em}
+.hero div span{display:block;margin-top:4px;font-size:14px;line-height:1.35;opacity:.9}
+@keyframes rise{from{transform:translateY(14px);opacity:.6}to{transform:none;opacity:1}}
+.hero .sun{animation:rise 1.6s ease-out both}
+</style>
+<main class="wrap">
+  <section class="hero" aria-label="Willkommen"><svg id="heroArt" viewBox="0 330 1080 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="dots" aria-hidden="true"></span>
+    <div><b id="heroTitle">Was schon besser wird.</b><span id="heroSub">Belegte Fortschritte zum Teilen</span></div></section>
+  <div id="active" class="active" hidden><span id="activeTxt"></span><button id="resetBtn">Alle zeigen</button></div>
+  <div class="meta"><span id="count"></span><span id="updated"></span></div>
+  <p id="demo" class="demo" hidden>Beispieldaten – echte Einträge kommen nach Freigabe im Telegram-Bot.</p>
+  <div id="feed"></div>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;display:none;background:#020b10cc;align-items:flex-end;justify-content:center}
+.sheet.open{display:flex}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.panel{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--card);border-radius:28px 28px 0 0;animation:up .3s ease-out;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+.panel h2{font-size:22px;margin:0 0 4px;line-height:1.2}.panel .sub{color:var(--muted);margin:0 0 12px;font-size:14px}
+.panel img{display:block;width:100%;max-width:300px;margin:6px auto 12px;border-radius:14px;box-shadow:0 12px 40px #0005}
+.panel ol{padding-left:20px;margin:8px 0}.panel li{margin:0 0 12px}.panel li b{display:block}
+.row{display:flex;gap:8px}.row button{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:700;cursor:pointer}
+.row .pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,140px);transition:transform .3s cubic-bezier(.2,.9,.3,1.2);background:var(--accent);color:var(--accent-ink);max-width:calc(100% - 32px);text-align:center;padding:11px 18px;border-radius:99px;font-weight:600;font-size:14px;z-index:30;pointer-events:none}
+#toast.show{transform:translate(-50%,0)}
+</style>
+<div id="preview" class="sheet" role="dialog" aria-label="Statusbild"><div class="panel">
+  <h2>Statusbild</h2><p class="sub">Lange drücken bzw. Rechtsklick → „Bild speichern“, dann im Status oder in der Story posten.</p>
+  <img id="previewImg" alt="Statusbild-Vorschau" />
+  <div class="row"><button id="previewShare" class="pri">Teilen</button><button data-close>Schließen</button></div>
+</div></div>
+
+<div id="guide" class="sheet" role="dialog" aria-label="Leitfaden"><div class="panel">
+  <h2>So erreichst du die Mitte</h2>
+  <p class="sub">Kurzfassung aus Akzeptanz- und Kommunikationsforschung (DIW, Öko-Institut, More in Common).</p>
+  <ol>
+    <li><b>Alltagsnutzen statt Weltrettung</b>Was ändert sich für Geldbeutel, Arbeitsweg, Ort? Konkrete Zahl, konkreter Ort.</li>
+    <li><b>Kosten ehrlich nennen</b>Wer zahlt, wer wird entlastet? Sozialer Ausgleich ist das stärkste Argument gegen „Elitenprojekt“.</li>
+    <li><b>Verbindende Werte</b>Sicherheit, Unabhängigkeit, Heimat, Gerechtigkeit, Gesundheit – nicht Moral oder Verzicht.</li>
+    <li><b>Absender zurücknehmen</b>Die Quelle (Statistikamt, Netzagentur, Stadtrat) überzeugt mehr als ein Parteilogo. Offen bleiben, wer teilt.</li>
+    <li><b>Keine Szenesprache</b>„Transformation“, „Klimagerechtigkeit“, „fossile Lobby“ schrecken ab. Sag lieber, was passiert.</li>
+    <li><b>Einwände ernst nehmen</b>Erst den Punkt anerkennen, dann mit Zahl antworten – nie belehren.</li>
+  </ol>
+  <div class="row"><button data-close class="pri">Verstanden</button></div>
+</div></div>
+<nav class="tabs" aria-label="Themen"><div id="tabs"></div></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<canvas id="storyCanvas" width="1080" height="1920" hidden></canvas>
+
+<script>
+{
+// ---------------- Einstellungen ----------------
+const BRANDING = "Weitblick";
+const SLOGAN = "statt Stillstand.";           // Teil 2 des Slogans "Weitblick statt Stillstand."            // klein unten auf dem Statusbild ("" = ohne)
+const CATS = { Energie:"#f59e0b", Soziales:"#ec4899", Demokratie:"#8b5cf6", Verkehr:"#0ea5e9", Natur:"#16a34a" };
+const LEVELS = ["Bund","Land","Kommune"];      // politische Ebene (zweiter Filter)
+// Blickwinkel: Schlüssel in facts.json -> Beschriftung
+// Hellere Kategoriefarben für die große Zahl auf dunklem Grund
+const STAT_LIGHT = { Energie:"#fcd34d", Soziales:"#f9a8d4", Demokratie:"#c4b5fd", Verkehr:"#7dd3fc", Natur:"#86efac" };
+const ANGLES = { fakt:"Sachlich", kosten:"Geldbeutel", region:"Heimat & Region", sicherheit:"Sicherheit", alltag:"Alltag & Gesundheit" };
+
+let facts = [], activeCat = "Alle", activeLevel = "Alle", query = "";
+const angleOf = {};                              // gewählter Blickwinkel je Fakt-ID
+const $ = id => document.getElementById(id);
+
+// ---------------- Helfer ----------------
+const fmtDate = s => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}); };
+const host = u => { try { return new URL(u).hostname.replace(/^www\./,""); } catch { return ""; } };
+const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch { return "#"; } };
+// Erste Kennzahl aus dem Text holen (z. B. "58 %", "1,2 Mrd. €") – wird groß dargestellt
+function keyStat(t){                            // erste Zahl MIT Einheit, z. B. "58 %", "1,2 Mio. €"
+  const re = /\d[\d.,]*\s?(?:%|Prozent|Mrd\.?|Mio\.?|Millionen|Milliarden|€|Euro|GW|MW|km|Tonnen|t\b)?(?:\s?(?:€|Euro))?/g;
+  for (const m of String(t||"").matchAll(re)){
+    const s = m[0].replace("Prozent","%").replace("Milliarden","Mrd.").replace("Millionen","Mio.").trim();
+    if (/[^\d.,\s]/.test(s)) return s;         // reine Zahlen/Jahreszahlen überspringen
+  }
+  return "";
+}
+function textFor(item){                          // Text des gewählten Blickwinkels
+  const k = angleOf[item.id] || "fakt";
+  return k === "fakt" ? item.factShort : (item.angles?.[k] || item.factShort);
+}
+function el(tag, props={}, kids=[]){ const n=document.createElement(tag); Object.assign(n,props); kids.forEach(k=>k!=null&&n.append(k)); return n; }
+function icon(path){ const s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.setAttribute("viewBox","0 0 24 24"); s.setAttribute("class","i"); s.innerHTML=path; return s; }
+const CAT_IC = {                                 // freundliche Linien-Symbole je Kategorie
+  Energie:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  Soziales:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  Demokratie:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.8 6 5.5"/>',
+  Verkehr:'<circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-8h5l3 8M10 9 8.5 6H7M15 9l1.5-3H19"/>',
+  Natur:'<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15"/><path d="M5 19c3-4 6-7 10-9"/>',
+  Alle:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>'
+};
+const IC = {
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  img:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
+};
+
+// ---------------- Daten ----------------
+async function load(){
+  try{
+    const r = await fetch("facts.json",{cache:"no-cache"});
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    facts = Array.isArray(d) ? d : (d.facts||[]);
+    $("updated").textContent = d.updated ? "Stand " + fmtDate(d.updated) : "";
+    $("demo").hidden = !facts.some(f => /^Beispiel/.test(f.headline));
+  }catch(e){ console.warn("facts.json:",e); }
+  if(!navigator.onLine) $("updated").textContent += " · offline";
+  render();
+}
+
+// ---------------- Filter ----------------
+function buildFilters(){
+  // Themen-Leiste unten
+  ["Alle",...Object.keys(CATS)].forEach(c=>{
+    const b = el("button",{onclick:()=>{ activeCat=c; markTabs(); render(); scrollTo({top:0,behavior:"smooth"}); }},
+      [el("span",{className:"ti"},[icon(CAT_IC[c])]), c]);
+    b.dataset.c=c; if(CATS[c]) b.style.setProperty("--c",CATS[c]);
+    $("tabs").append(b);
+  });
+  // Ebenen-Schalter oben
+  ["Alle",...LEVELS].forEach(l=>{
+    const b = el("button",{onclick:()=>{ activeLevel=l; render(); }});
+    b.dataset.l=l; $("levels").append(b);
+  });
+  markTabs();
+}
+function markTabs(){ document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===activeCat)); }
+function markLevels(){
+  // Anzahl je Ebene (innerhalb des gewählten Themas) gleich im Schalter zeigen
+  document.querySelectorAll("#levels button").forEach(b=>{
+    const l=b.dataset.l, n=facts.filter(f=>(activeCat==="Alle"||f.category===activeCat)&&(l==="Alle"||f.level===l)).length;
+    b.replaceChildren(l, el("small",{textContent:n}));
+    b.setAttribute("aria-pressed",l===activeLevel);
+  });
+}
+
+// ---------------- Liste ----------------
+function render(){
+  const q = query.trim().toLowerCase();
+  const list = facts.filter(f => (activeCat==="Alle"||f.category===activeCat) && (activeLevel==="Alle"||f.level===activeLevel) &&
+    (!q || [f.headline,f.factShort,f.communityPost,f.sourceName,f.category,f.level,f.place,...Object.values(f.angles||{})].join(" ").toLowerCase().includes(q)));
+  markLevels();
+  const parts=[activeCat,activeLevel].filter(x=>x!=="Alle");
+  $("active").hidden=!parts.length;
+  document.querySelector(".hero").hidden=!!parts.length;   // gefiltert: Ergebnisse direkt oben
+  $("activeTxt").replaceChildren("Gefiltert: "+parts.join(" · ")+" ", el("small",{textContent:`(${list.length})`}));
+  $("count").textContent = `${list.length} von ${facts.length} Fakten`;
+  updateHero();
+  const feed = $("feed"); feed.replaceChildren();
+  if(!list.length){ feed.append(el("p",{className:"empty",textContent:facts.length?"Nichts gefunden.":"Noch keine Fakten freigegeben."})); return; }
+  list.forEach((item,i) => { const c=card(item); c.style.setProperty("--i",Math.min(i,8)); feed.append(c); });
+}
+
+function card(item){
+  const c = CATS[item.category] || "#64748b";
+  const k = angleOf[item.id] || "fakt";
+  const text = textFor(item), stat = keyStat(text);
+  const art = el("article",{className:"card"}); art.style.setProperty("--c",c);
+
+  const ci = el("span",{className:"ci"},[icon(CAT_IC[item.category]||CAT_IC.Alle)]);
+  const cat = el("span",{className:"cat"},[ci,item.category]);
+  const where = item.place || item.level || "";     // Ort reicht, Ebene steht im Tooltip
+  art.append(el("div",{className:"top"},[cat, where?el("span",{className:"lvl",textContent:where,title:[item.level,item.place].filter(Boolean).join(" · ")}):null, el("time",{textContent:fmtDate(item.date)})]));
+  if(stat) art.append(el("div",{className:"stat",textContent:stat}));
+  art.append(el("h3",{textContent:item.headline}), el("p",{className:"fact",textContent:text}));
+
+  // Blickwinkel-Schalter (nur vorhandene Varianten)
+  const avail = Object.keys(ANGLES).filter(a => a==="fakt" || item.angles?.[a]);
+  if(avail.length>1){
+    const row = el("div",{className:"angles",role:"group"});
+    row.setAttribute("aria-label","Blickwinkel");
+    avail.forEach(a=>{
+      const b = el("button",{textContent:ANGLES[a],onclick:()=>{angleOf[item.id]=a; art.replaceWith(card(item));}});
+      b.setAttribute("aria-pressed",a===k); row.append(b);
+    });
+    art.append(row);
+  }
+  if(item.einwand && item.antwort){
+    art.append(el("details",{className:"qa"},[el("summary",{textContent:"Einwand-Check"}),
+      el("b",{textContent:"Häufiger Einwand"}), el("p",{textContent:item.einwand}),
+      el("b",{textContent:"Sachliche Antwort"}), el("p",{textContent:item.antwort})]));
+  }
+  art.append(el("details",{},[el("summary",{textContent:"Text für Gruppen"}), el("p",{textContent:item.communityPost})]));
+  art.append(el("div",{className:"src"},[icon(IC.link), el("span",{textContent:"Quelle:"}),
+    el("a",{href:safeUrl(item.sourceUrl),target:"_blank",rel:"noopener",textContent:item.sourceName||host(item.sourceUrl)}),
+    el("span",{className:"ok"},[icon(IC.check),"belegt"])]));
+
+  const b1 = el("button",{className:"pri",onclick:()=>shareStatus(item)},[icon(IC.img),"Statusbild"]);
+  const b2 = el("button",{onclick:()=>shareGroup(item)},[icon(IC.chat),"Gruppe"]);
+  const b3 = el("button",{onclick:()=>copy(groupText(item)).then(()=>toast("Text + Quelle kopiert")),ariaLabel:"Kopieren"},[icon(IC.copy)]);
+  b3.setAttribute("aria-label","Text kopieren");
+  art.append(el("div",{className:"acts"},[b1,b2,b3]));
+  return art;
+}
+
+// ---------------- Morgenlandschaft (gleiche Formeln wie in collector.py) ----------------
+// Hügel als Summe zweier Sinuswellen -> weiche, natürliche Kurven
+const HILLS = [
+  {b:560,a:[26,12],f:[.0042,.011],p:[.6,2.1],c:"#a8d5c2"},   // ferne Hügel, dunstig
+  {b:625,a:[30,14],f:[.0036,.009],p:[2.4,.3],c:"#7cbea0"},
+  {b:695,a:[34,10],f:[.0031,.013],p:[4.1,1.2],c:"#4a9678"},   // mit Bäumen
+  {b:765,a:[28,12],f:[.0027,.010],p:[1.3,3.3],c:"#227062"},
+  {b:830,a:[22,8],f:[.0024,.012],p:[5.0,.8],c:"#0c343a"}      // geht in den Texthintergrund über
+];
+const TREES=[110,150,182,610,648,676,705,930,968,1000];
+const BIRDS=[[300,300,1],[352,326,.8],[392,286,.7]];
+const SUN={x:770,y:470,r:66};
+const hillY=(h,x)=>h.b+h.a[0]*Math.sin(h.f[0]*x+h.p[0])+h.a[1]*Math.sin(h.f[1]*x+h.p[1]);
+function hillPts(h,W){ const p=[]; for(let x=0;x<=W;x+=12) p.push([x,hillY(h,x)]); p.push([W,hillY(h,W)]); return p; }
+
+// Himmel je Tageszeit (nur im Hero; Statusbilder bleiben beim Morgenlicht)
+function daypart(){
+  const h=new Date().getHours();
+  if(h>=5&&h<11)  return {hi:"Guten Morgen", sky:["#9fd4e6","#d4ece9","#ffe0b4"], sun:"#ffd678", sun2:"#ff9a5c", glow:"#ffe2a8", y:470};
+  if(h>=11&&h<17) return {hi:"Schön, dass du da bist", sky:["#86c8e3","#cfe9ef","#f6ecd0"], sun:"#ffe7a0", sun2:"#ffc070", glow:"#fff1c4", y:400};
+  if(h>=17&&h<22) return {hi:"Guten Abend", sky:["#5f7fae","#e9b39e","#ffcf92"], sun:"#ffc070", sun2:"#ff7a50", glow:"#ffb98a", y:560};
+  return {hi:"Gute Nacht", sky:["#14304a","#2f5a76","#5f8aa0"], sun:"#f4f6fa", sun2:"#cfd8e6", glow:"#b8c7da", y:420};
+}
+function heroSVG(W=1080,H=1920,dp=daypart()){
+  const hills=HILLS.map((h,i)=>`<path d="M0 ${H} L${hillPts(h,W).map(p=>p[0]+" "+p[1].toFixed(1)).join(" L")} L${W} ${H}Z" fill="${h.c}"/>`+
+    (i===2?TREES.map(x=>{const y=hillY(h,x)+8;return `<path d="M${x-14} ${y} L${x} ${y-48} L${x+14} ${y}Z" fill="#3b8569"/>`;}).join(""):"")).join("");
+  const birds=BIRDS.map(([x,y,s])=>`<path d="M${x-16*s} ${y} q${8*s} ${-9*s} ${16*s} 0 q${8*s} ${-9*s} ${16*s} 0" stroke="#44606b" stroke-width="${3*s}" fill="none" stroke-linecap="round"/>`).join("");
+  return `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dp.sky[0]}"/><stop offset=".55" stop-color="${dp.sky[1]}"/><stop offset="1" stop-color="${dp.sky[2]}"/></linearGradient>
+    <linearGradient id="sunG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dp.sun}"/><stop offset="1" stop-color="${dp.sun2}"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="${dp.sun}" stop-opacity=".95"/><stop offset=".35" stop-color="${dp.glow}" stop-opacity=".55"/><stop offset="1" stop-color="${dp.glow}" stop-opacity="0"/></radialGradient></defs>
+    <rect width="${W}" height="${H}" fill="#0c343a"/><rect width="${W}" height="860" fill="url(#sky)"/>
+    <g class="sun"><circle cx="${SUN.x}" cy="${dp.y}" r="320" fill="url(#glow)"/><circle cx="${SUN.x}" cy="${dp.y}" r="${SUN.r}" fill="url(#sunG)"/></g>${dp.hi==="Gute Nacht"?"":birds}${hills}`;
+}
+
+function drawLandscape(ctx,W,H){
+  const sky=ctx.createLinearGradient(0,0,0,860);
+  sky.addColorStop(0,"#9fd4e6"); sky.addColorStop(.55,"#d4ece9"); sky.addColorStop(1,"#ffe0b4");
+  ctx.fillStyle="#0c343a"; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,860);
+  const g=ctx.createRadialGradient(SUN.x,SUN.y,0,SUN.x,SUN.y,320);
+  g.addColorStop(0,"rgba(255,246,220,.95)"); g.addColorStop(.35,"rgba(255,226,168,.55)"); g.addColorStop(1,"rgba(255,213,154,0)");
+  ctx.fillStyle=g; ctx.fillRect(SUN.x-320,SUN.y-320,640,640);
+  const sg=ctx.createLinearGradient(0,SUN.y-SUN.r,0,SUN.y+SUN.r); sg.addColorStop(0,"#ffd678"); sg.addColorStop(1,"#ff9a5c");
+  ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(SUN.x,SUN.y,SUN.r,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle="#44606b"; ctx.lineCap="round";
+  for(const [x,y,s] of BIRDS){ ctx.lineWidth=3*s; ctx.beginPath(); ctx.moveTo(x-16*s,y); ctx.quadraticCurveTo(x-8*s,y-9*s,x,y); ctx.quadraticCurveTo(x+8*s,y-9*s,x+16*s,y); ctx.stroke(); }
+  HILLS.forEach((h,i)=>{
+    ctx.fillStyle=h.c; ctx.beginPath(); ctx.moveTo(0,H);
+    for(const [x,y] of hillPts(h,W)) ctx.lineTo(x,y);
+    ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
+    if(i===2){ ctx.fillStyle="#3b8569"; for(const x of TREES){ const y=hillY(h,x)+8; ctx.beginPath(); ctx.moveTo(x-14,y); ctx.lineTo(x,y-48); ctx.lineTo(x+14,y); ctx.fill(); } }
+  });
+}
+
+// ---------------- 9:16-Statusbild ----------------
+function lines(ctx,t,w){ const out=[]; let l=""; for(const word of String(t||"").split(/\s+/)){ const x=l?l+" "+word:word; if(ctx.measureText(x).width>w&&l){out.push(l);l=word;}else l=x; } if(l)out.push(l); return out; }
+
+async function renderStory(item){
+  await document.fonts?.ready;
+  const cv=$("storyCanvas"), ctx=cv.getContext("2d"), W=1080, H=1920, X=96, MW=888;
+  const F = "Figtree, system-ui, sans-serif", c = CATS[item.category]||"#64748b";
+  const text = textFor(item), stat = keyStat(text);
+  try{ await PHOTO.decode(); }catch{}
+  if(PHOTO.naturalWidth){
+    ctx.fillStyle="#0c343a"; ctx.fillRect(0,0,W,H);
+    ctx.drawImage(PHOTO,0,0,1080,860);
+    const fade=ctx.createLinearGradient(0,560,0,850);   // Foto läuft weich ins Petrol-Grün aus
+    fade.addColorStop(0,"#0c343a00"); fade.addColorStop(1,"#0c343a");
+    ctx.fillStyle=fade; ctx.fillRect(0,560,W,300);
+  } else drawLandscape(ctx,W,H);                 // Rückfall: gemalte Natur
+  const low=ctx.createLinearGradient(0,860,0,H); low.addColorStop(0,"#0c343a00"); low.addColorStop(1,"#12453f");
+  ctx.fillStyle=low; ctx.fillRect(0,860,W,H-860);   // warmer, grünlicher Ausklang statt Flachfarbe
+  ctx.textBaseline="top";
+  // Kategorie-Pille auf dem Himmel
+  const pill=[item.category, item.place||item.level].filter(Boolean).join("  ·  ");
+  ctx.font=`700 36px ${F}`; const cw=ctx.measureText(pill).width;
+  ctx.fillStyle="#ffffffd9"; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(X,150,cw+80,66,33); else ctx.rect(X,150,cw+80,66); ctx.fill();
+  ctx.fillStyle=c; ctx.beginPath(); ctx.arc(X+34,183,9,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="#0c343a"; ctx.fillText(pill,X+54,164);
+  let y=880;
+  if(stat){                                       // lange Zahlen verkleinern, bis sie passen
+    let size=200; ctx.font=`800 ${size}px ${F}`;
+    while(size>90 && ctx.measureText(stat).width>MW){ size-=10; ctx.font=`800 ${size}px ${F}`; }
+    ctx.fillStyle=STAT_LIGHT[item.category]||"#ffffff"; ctx.fillText(stat,X-6,y); y+=Math.round(size*1.15);
+  }
+  // Headline + Fakt: Schrift verkleinern, bis alles über der Quelle (y=1570) Platz hat
+  let hs=68, fs=46, hl, fl;
+  for(;;){
+    ctx.font=`800 ${hs}px ${F}`; hl=lines(ctx,item.headline,MW);
+    ctx.font=`500 ${fs}px ${F}`; fl=lines(ctx,text,MW);
+    if(y+hl.length*hs*1.2+40+fl.length*fs*1.4<=1570 || fs<=32) break;
+    hs-=4; fs-=3;
+  }
+  ctx.fillStyle="#ffffff"; ctx.font=`800 ${hs}px ${F}`;
+  for(const l of hl){ ctx.fillText(l,X,y); y+=hs*1.2; }
+  y+=40; ctx.fillStyle="#d6e4e2"; ctx.font=`500 ${fs}px ${F}`;
+  for(const l of fl){ ctx.fillText(l,X,y); y+=fs*1.4; }
+  // Quelle (prominent – sie ist das Argument)
+  ctx.fillStyle="#ffffff22"; ctx.fillRect(X,1600,MW,2);
+  ctx.fillStyle="#8fd6b4"; ctx.font=`700 30px ${F}`; ctx.fillText("✓  BELEGT DURCH",X,1636);
+  ctx.fillStyle="#ffffff"; ctx.font=`700 40px ${F}`;
+  let yy=1680; for(const l of lines(ctx,item.sourceName,MW).slice(0,2)){ ctx.fillText(l,X,yy); yy+=50; }
+  ctx.fillStyle="#8fb0bc"; ctx.font=`500 32px ${F}`;
+  ctx.fillText([host(item.sourceUrl),fmtDate(item.date)].filter(Boolean).join(" · "),X,yy+4);
+  if(BRANDING){ ctx.textAlign="right"; ctx.font=`500 30px ${F}`; ctx.fillStyle="#ffffff99"; const sw=SLOGAN?ctx.measureText(" "+SLOGAN).width:0; if(SLOGAN) ctx.fillText(" "+SLOGAN,X+MW,1844);
+    ctx.fillStyle="#ffffffdd"; ctx.font=`700 32px Poppins, ${F}`; ctx.fillText(BRANDING,X+MW-sw,1842);
+    const bw=ctx.measureText(BRANDING).width; ctx.textAlign="left";
+    if(LOGO.complete&&LOGO.naturalWidth) ctx.drawImage(LOGO,X+MW-sw-bw-62,1832,50,50); }
+  return new Promise(r=>cv.toBlob(r,"image/png"));
+}
+
+// Wie viel hat diese Person schon geteilt? Nur lokal im Browser gespeichert.
+function shares(){ try{ return +localStorage.getItem("fb_shares")||0; }catch{ return 0; } }
+const THANKS=["Danke fürs Teilen – so kommen gute Nachrichten an.","Stark! Ein belegter Fakt mehr im Umlauf.",
+  "Danke! Fakten mit Quelle machen Gespräche leichter.","Geteilt – du machst den Unterschied im Kleinen."];
+function thank(){
+  let n=shares()+1; try{ localStorage.setItem("fb_shares",n); }catch{}
+  toast(THANKS[(n-1)%THANKS.length]); updateHero();
+}
+function updateHero(){
+  const n=shares(), dp=daypart();
+  $("heroTitle").textContent = dp.hi + ".";
+  $("heroSub").textContent = n>0
+    ? `Du hast schon ${n} ${n===1?"Fakt":"Fakten"} geteilt – danke!`
+    : (facts.length ? `${facts.length} belegte Fortschritte warten aufs Teilen.` : "Hier ist, was schon besser wird.");
+}
+
+const LOGO=new Image(); LOGO.src="icon-192.png";      // fürs Statusbild
+const PHOTO=new Image(); PHOTO.src="weitblick-foto.jpg"; // Titelfoto (1080x860); fehlt es, wird die Landschaft gemalt
+let lastFile=null;
+async function shareStatus(item){
+  let blob;
+  try{
+    blob = await renderStory(item);
+    lastFile = new File([blob],"fakt-status.png",{type:"image/png"});
+    if(navigator.canShare?.({files:[lastFile]})){
+      await navigator.share({files:[lastFile],title:item.headline,text:`${textFor(item)}\nQuelle: ${item.sourceUrl}`}); thank(); return;
+    }
+  }catch(e){ if(e.name==="AbortError") return; console.warn(e); }
+  if(blob) openPreview(blob);
+}
+function openPreview(blob){
+  const img=$("previewImg"); if(img.src) URL.revokeObjectURL(img.src);
+  img.src=URL.createObjectURL(blob); $("preview").classList.add("open");
+}
+$("previewShare").onclick = async ()=>{
+  try{ if(lastFile && navigator.canShare?.({files:[lastFile]})){ await navigator.share({files:[lastFile]}); thank(); } else toast("Bitte Bild lange drücken und speichern"); }
+  catch(e){ if(e.name!=="AbortError") toast("Bitte Bild lange drücken und speichern"); }
+};
+
+const groupText = item => `*${item.headline}*\n\n${item.communityPost}\n\nQuelle (${item.sourceName}): ${item.sourceUrl}`;
+async function shareGroup(item){
+  const text = groupText(item);
+  try{ if(navigator.share){ await navigator.share({title:item.headline,text}); thank(); return; } }
+  catch(e){ if(e.name==="AbortError") return; }
+  await copy(text); toast("Kopiert – jetzt in die Gruppe einfügen. Danke!");
+}
+async function copy(t){
+  try{ await navigator.clipboard.writeText(t); }
+  catch{ const a=el("textarea",{value:t}); document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); }
+}
+let tt; function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("show"),2600); }
+
+// ---------------- Sheets, Installation, Offline ----------------
+document.querySelectorAll(".sheet").forEach(s=>{
+  s.addEventListener("click",e=>{ if(e.target===s||e.target.hasAttribute("data-close")) s.classList.remove("open"); });
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") document.querySelectorAll(".sheet.open").forEach(s=>s.classList.remove("open")); });
+$("resetBtn").onclick = ()=>{ activeCat="Alle"; activeLevel="Alle"; markTabs(); render(); };
+$("guideBtn").onclick = ()=>$("guide").classList.add("open");
+$("reloadBtn").onclick = ()=>{ load(); toast("Aktualisiert"); };
+
+let deferred=null;
+addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); deferred=e; $("installBtn").style.display="block"; });
+$("installBtn").onclick = async ()=>{ if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred=null; $("installBtn").style.display="none"; };
+addEventListener("online",load);
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+let st; $("search").placeholder="Suchen – Thema oder Ort";
+$("search").addEventListener("input",e=>{ clearTimeout(st); st=setTimeout(()=>{query=e.target.value;render();},150); });
+
+$("heroArt").innerHTML = heroSVG(); updateHero();
+
+// ---------------- Hero-Slideshow ----------------
+// Weitere Fotos einfach in den Ordner legen und hier eintragen (Format etwa 2,2:1, z. B. 1200x545).
+const HERO_SLIDES = ["hero-1.jpg","hero-2.jpg","hero-3.jpg","hero-4.jpg","hero-5.jpg"];   // Wiese · Strand · Felsen · Hummel · Beeren
+{
+  const hero=document.querySelector(".hero"), dots=hero.querySelector(".dots"), before=hero.querySelector("div");
+  const imgs=HERO_SLIDES.map((src,i)=>{
+    const im=el("img",{src,alt:"",decoding:"async"}); im.onerror=()=>{ im.remove(); };
+    hero.insertBefore(im,before); return im;
+  });
+  const marks=imgs.map(()=>{ const d=el("i"); dots.append(d); return d; });
+  let cur=0;
+  const show=i=>{ imgs.forEach((im,k)=>im.classList.toggle("on",k===i)); marks.forEach((d,k)=>d.classList.toggle("on",k===i)); };
+  show(0);
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(imgs.length>1 && !still){
+    setInterval(()=>{ if(document.hidden) return; cur=(cur+1)%imgs.length; show(cur); }, 7000);
+  }
+  if(imgs.length<2) dots.hidden=true;
+}
+buildFilters(); load();
+}
+</script>
+</body>
+</html>

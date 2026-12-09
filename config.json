@@ -1,0 +1,132 @@
+{
+  "_hinweis": "Feed-URLs vor dem Start mit 'python collector.py testfeeds' prüfen. Falsche/tote Feeds einfach auf enabled:false setzen oder ersetzen.",
+  "llm_provider": "anthropic",
+  "llm_model": "claude-haiku-5-5",
+  "llm_base_url": "",
+  "focus": "Messbare Ergebnisse und beschlossene Maßnahmen grüner Politik in Deutschland: Energiewende (Ausbau Erneuerbare, Strompreise, Emissionen), Soziales, Verkehr (ÖPNV, Deutschlandticket, Rad, Bahn), Demokratie (Transparenz, Beteiligung) und Kommunalpolitik.",
+  "database": "fakten.db",
+  "max_age_days": 14,
+  "max_items_per_feed": 10,
+  "max_new_per_run": 15,
+  "facts_max": 300,
+  "render_png": true,
+  "font_bold": "",
+  "font_regular": "",
+  "branding": "Weitblick",
+  "slogan": "statt Stillstand.",
+  "story_photo": "weitblick-foto.jpg",
+  "neutral_sender": true,
+  "jargon": [
+    "Transformation",
+    "Klimagerechtigkeit",
+    "fossile Lobby",
+    "Klimakrise",
+    "Verzicht",
+    "Klimaleugner",
+    "*innen",
+    ":innen",
+    "Verbot"
+  ],
+  "git_autopush": false,
+  "feeds": [
+    {
+      "name": "Grüne Bundestagsfraktion",
+      "url": "https://www.gruene-bundestag.de/feed",
+      "default_category": "Demokratie",
+      "enabled": true,
+      "default_level": "Bund"
+    },
+    {
+      "name": "Bündnis 90/Die Grünen",
+      "url": "https://www.gruene.de/feed",
+      "default_category": "Demokratie",
+      "enabled": true,
+      "default_level": "Bund"
+    },
+    {
+      "name": "Bundestag – Aktuelle Themen",
+      "url": "https://www.bundestag.de/static/appdata/includes/rss/aktuellethemen.rss",
+      "default_category": "Demokratie",
+      "keywords": [
+        "Energie",
+        "Klima",
+        "Erneuerbare",
+        "Verkehr",
+        "Bahn",
+        "Sozial",
+        "Kommun",
+        "Gesetz",
+        "beschlossen"
+      ],
+      "enabled": true,
+      "default_level": "Bund"
+    },
+    {
+      "name": "Tagesschau Faktenfinder",
+      "url": "https://www.tagesschau.de/faktenfinder/index~rss2.xml",
+      "default_category": "Demokratie",
+      "keywords": [
+        "Energie",
+        "Strom",
+        "Klima",
+        "Wärmepumpe",
+        "Heizung",
+        "Verkehr",
+        "Bürgergeld",
+        "Grüne",
+        "Windkraft",
+        "Solar"
+      ],
+      "enabled": true,
+      "default_level": "Bund"
+    },
+    {
+      "name": "CORRECTIV",
+      "url": "https://correctiv.org/feed/",
+      "default_category": "Demokratie",
+      "keywords": [
+        "Energie",
+        "Strom",
+        "Klima",
+        "Wärmepumpe",
+        "Heizung",
+        "Verkehr",
+        "Grüne",
+        "Windkraft",
+        "Solar"
+      ],
+      "enabled": true,
+      "default_level": "Bund"
+    },
+    {
+      "name": "Clean Energy Wire",
+      "url": "https://www.cleanenergywire.org/rss.xml",
+      "default_category": "Energie",
+      "enabled": true,
+      "default_level": "Bund"
+    },
+    {
+      "name": "Fraunhofer ISE – Presse",
+      "url": "https://www.ise.fraunhofer.de/de/presse-und-medien/presseinformationen.rss",
+      "default_category": "Energie",
+      "enabled": true,
+      "default_level": "Bund"
+    },
+    {
+      "name": "Beispiel: Ratsinfo deiner Stadt (eigene Feed-URL eintragen)",
+      "url": "https://example.org/ratsinfo/rss",
+      "default_category": "Demokratie",
+      "default_level": "Kommune",
+      "default_place": "Leipzig",
+      "enabled": false
+    },
+    {
+      "name": "Beispiel: Landtagsfraktion (eigene Feed-URL eintragen)",
+      "url": "https://example.org/landtag/feed",
+      "default_category": "Demokratie",
+      "default_level": "Land",
+      "default_place": "Sachsen",
+      "enabled": false
+    }
+  ]
+}
